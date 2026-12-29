@@ -1,44 +1,35 @@
 <!DOCTYPE html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>お題くじ 抽選画面</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@800&display=swap">
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>お題くじ 運営画面</title>
 <style>
-body{margin:0;min-height:100vh;background:#000;color:#f6e3ae;font-family:"Shippori Mincho","Yu Mincho",serif;display:grid;place-content:center}
-#stage{position:relative;width:min(100vw,100vh * 16 / 9);aspect-ratio:1672/941;background:url(bg.jpg) center/100% 100%}
-#card{position:absolute;left:36.4%;top:22%;width:27.2%;height:63%;display:flex;align-items:center;justify-content:center}
-#text{writing-mode:vertical-rl;max-height:100%;line-height:1.5;font-weight:800;overflow-wrap:anywhere;background:linear-gradient(100deg,#c8962f,#fbe7a8 45%,#d6a640 70%,#f7dc8e);-webkit-background-clip:text;background-clip:text;color:transparent}
-#by{position:absolute;left:3%;bottom:18%;width:28%;font-size:clamp(14px,1.8vw,30px)}
-#bar{position:absolute;left:2%;bottom:3%;display:flex;gap:10px;align-items:center;font-size:14px}
-button{font:inherit;border:1px solid #d6a640;border-radius:999px;background:#000;color:#f6e3ae;padding:6px 18px;cursor:pointer}button:disabled{opacity:.4}
-#draw{font-size:18px}
-#err{position:absolute;left:2%;bottom:11%;margin:0;background:#000;color:#ff9c8a}
-details{position:fixed;right:8px;top:8px;background:#000d;border:1px solid #765;border-radius:8px;padding:6px 10px;font:14px sans-serif;max-width:min(560px,90vw);max-height:90vh;overflow:auto}
-#list div{display:flex;gap:8px;align-items:center;border-bottom:1px solid #443;padding:6px 0}#list span{flex:1}
-</style></head><body>
-<div id="stage">
-<div id="card"><div id="text"></div></div>
-<div id="by"></div>
+body{margin:0;padding:16px;background:#111;color:#f6e3ae;font-family:sans-serif}
+main{max-width:720px;margin:0 auto}
+input{font-size:16px;padding:8px}
+button{border:1px solid #d6a640;border-radius:999px;background:#000;color:#f6e3ae;padding:6px 14px;cursor:pointer}button:disabled{opacity:.4}
+#show{font-size:20px;padding:12px 28px;background:#d6a640;color:#111;font-weight:700}
+#list div.on{background:#3a2f10}#list span{cursor:pointer}
+#now{border:1px solid #d6a640;border-radius:8px;padding:12px;min-height:1.5em;font-size:18px;overflow-wrap:anywhere}
+#err{color:#ff9c8a}
+#list div{display:flex;gap:8px;align-items:center;border-bottom:1px solid #443;padding:8px 0}#list span{flex:1;overflow-wrap:anywhere}
+</style></head><body><main>
+<h1>運営画面（メンバーには映さない）</h1>
 <p id="err" role="alert"></p>
-<div id="bar"><button id="draw">お題を引く</button><span id="count">キー未入力</span></div>
-</div>
-<details><summary>運営</summary>
-<p>ホストキー <input id="key" type="password"></p>
-<div id="list"></div></details>
+<p><a href="screen.html" target="_blank" rel="noopener" style="color:#fbe7a8">メンバー画面を別タブで開く</a></p>
+<p><button id="show" disabled>選んだ話題をメンバー画面に映す</button></p>
+<p id="sel">下の一覧から話題を選んでください</p>
+<p><button id="draw">ランダムに引く</button> <button id="clear">表示を待機に戻す</button> <span id="count">読み込み中…</span></p>
+<p>いま映しているお題</p>
+<div id="now"></div>
+<h2>投稿一覧</h2>
+<div id="list"></div>
+</main>
 <script>
 const $ = i => document.getElementById(i);
-let key = '', busy = false;
-function show(s) {
-  const t = $('text'), c = $('card'); t.textContent = s;
-  let size = $('stage').clientWidth * .052;
-  t.style.fontSize = size + 'px';
-  while (size > 12 && (t.offsetWidth > c.clientWidth || t.scrollHeight > c.clientHeight + 1 || t.scrollWidth > c.clientWidth)) {
-    size *= .94; t.style.fontSize = size + 'px';
-  }
-}
+let busy = false;
+const label = c => c.topic ? c.topic + (c.name ? '（' + c.name + '）' : '') : '（まだありません）';
 async function call(action, ok, data) {
   try {
     const r = await fetch('/api/' + action, {
-      method: data ? 'POST' : 'GET', headers: { 'x-host-key': key },
-      body: data ? JSON.stringify(data) : undefined
+      method: data ? 'POST' : 'GET', body: data ? JSON.stringify(data) : undefined
     });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error);
@@ -48,36 +39,49 @@ async function call(action, ok, data) {
     busy = false; $('draw').disabled = false;
   }
 }
+let selected = '', items = [], cooling = false;
+const usable = r => r && (r.status === 'OK' || r.status === '使用済');
+function update() {
+  const r = items.find(x => x.id === selected);
+  $('show').disabled = cooling || !usable(r);
+  $('draw').disabled = cooling;
+  $('sel').textContent = usable(r) ? '選択中：' + label(r) : '下の一覧から話題を選んでください';
+}
 function render(rows) {
+  items = rows;
   $('count').textContent = '残り ' + rows.filter(r => r.status === 'OK').length + ' 件';
-  $('list').replaceChildren(...rows.slice().reverse().map(r => {
+  $('list').replaceChildren(...rows.map(r => {
     const d = document.createElement('div'), s = document.createElement('span');
-    s.textContent = '［' + r.status + '］' + r.topic + (r.name ? '（' + r.name + '）' : '');
-    d.append(s);
+    s.textContent = '［' + r.status + '］' + label(r);
+    s.onclick = () => { selected = r.id; render(items); };
+    if (r.id === selected) d.className = 'on';
+    const pick = document.createElement('button'); pick.textContent = '選ぶ';
+    pick.disabled = !usable(r); pick.onclick = s.onclick;
+    d.append(pick, s);
     ['OK', '非表示'].forEach(st => {
       const b = document.createElement('button'); b.textContent = st;
       b.onclick = () => call('status', refresh, { id: r.id, status: st }); d.append(b);
     });
     return d;
   }));
+  update();
 }
-const refresh = () => { if (key && !busy) call('list', render); };
-$('key').onchange = () => { key = $('key').value; refresh(); };
-$('draw').onclick = () => {
-  if (!key) { $('err').textContent = '右上の「運営」を開いて、ホストキーを入れてください'; return; }
-  busy = true; $('draw').disabled = true; $('by').textContent = '';
+const refresh = () => { if (!busy) call('list', render); };
+function send(data) {
+  busy = true; cooling = true; update();
+  // 演出中の連打を防ぐ
+  setTimeout(() => { cooling = false; update(); }, 4000);
   call('draw', res => {
-    const r = res.pick && { ...res.pick, others: res.others };
-    const done = () => { busy = false; $('draw').disabled = false; refresh(); };
-    if (!r) { show('お題がありません'); done(); return; }
-    let k = 0;
-    (function spin() {
-      if (k < 18) { show(r.others[k % r.others.length]); setTimeout(spin, 50 + k++ * 8); }
-      else { show(r.topic); $('by').textContent = r.name ? r.name + ' さんから' : ''; done(); }
-    })();
-  }, {});
-};
-document.fonts.ready.then(() => show('何が出るかな'));
-addEventListener('resize', () => show($('text').textContent));
+    busy = false;
+    if (res.pick) { $('now').textContent = label(res.pick); selected = ''; }
+    else $('err').textContent = '映せる話題がありません';
+    refresh();
+  }, data);
+}
+$('show').onclick = () => send({ id: selected });
+$('draw').onclick = () => send({});
+$('clear').onclick = () => call('clear', () => { $('now').textContent = label({}); }, {});
+refresh();
+call('current', c => { $('now').textContent = label(c); });
 setInterval(refresh, 5000);
 </script></body></html>

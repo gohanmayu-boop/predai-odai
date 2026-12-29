@@ -19,7 +19,7 @@ button:disabled{opacity:.5}
 <div class="frame"><div class="inner">
 <h1>聞いてみたい話題を投稿</h1>
 <label>話題（60文字まで）<textarea id="topic" rows="3" maxlength="60"></textarea></label>
-<label>ニックネーム（空欄なら匿名）<input id="name" maxlength="20"></label>
+<label>ChatWork名<input id="name" maxlength="60" required></label>
 <button id="send">投稿する</button>
 <p id="msg" role="status"></p>
 </div></div>
@@ -28,6 +28,7 @@ button:disabled{opacity:.5}
 const $ = i => document.getElementById(i);
 $('send').onclick = () => {
   if (!$('topic').value.trim()) { $('msg').textContent = '話題を入力してください'; return; }
+  if (!$('name').value.trim()) { $('msg').textContent = 'ChatWork名を入力してください'; return; }
   $('send').disabled = true; $('msg').textContent = '送信中…';
   fetch('/api/post', { method: 'POST', body: JSON.stringify({ topic: $('topic').value, name: $('name').value }) })
     .then(async r => {

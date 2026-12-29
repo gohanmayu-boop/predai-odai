@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>プレダイ忘年会</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@800&display=swap">
+<style>
+body{margin:0;min-height:100vh;background:#000;color:#f6e3ae;font-family:"Shippori Mincho","Yu Mincho",serif;display:grid;place-content:center}
+#stage{position:relative;width:min(100vw,100vh * 16 / 9);aspect-ratio:1672/941;background:url(bg.jpg) center/100% 100%}
+#card{position:absolute;left:36.4%;top:22%;width:27.2%;height:63%;display:flex;align-items:center;justify-content:center}
+#text{writing-mode:vertical-rl;max-height:100%;line-height:1.5;font-weight:800;overflow-wrap:anywhere;background:linear-gradient(100deg,#c8962f,#fbe7a8 45%,#d6a640 70%,#f7dc8e);-webkit-background-clip:text;background-clip:text;color:transparent}
+#by{position:absolute;left:3%;bottom:18%;width:28%;font-size:clamp(14px,1.8vw,30px)}
+</style></head><body>
+<div id="stage">
+<div id="card"><div id="text"></div></div>
+<div id="by"></div>
+</div>
+<script>
+const $ = i => document.getElementById(i);
+let last;  // 最後に映した抽選ID
+function show(s) {
+  const t = $('text'), c = $('card'); t.textContent = s;
+  let size = $('stage').clientWidth * .052;
+  t.style.fontSize = size + 'px';
+  while (size > 12 && (t.offsetWidth > c.clientWidth || t.scrollHeight > c.clientHeight + 1 || t.scrollWidth > c.clientWidth)) {
+    size *= .94; t.style.fontSize = size + 'px';
+  }
+}
+function reveal(c, animate) {
+  const id = last;
+  const done = () => { show(c.topic); $('by').textContent = c.name || ''; };
+  $('by').textContent = '';
+  if (!animate || !c.others.length) return done();
+  let k = 0;
+  (function spin() {
+    if (id !== last) return;
+    if (k < 18) { show(c.others[k % c.others.length]); setTimeout(spin, 50 + k++ * 8); } else done();
+  })();
+}
+async function poll() {
+  try {
+    const r = await fetch('/api/current', { cache: 'no-store' });
+    if (r.ok) {
+      const c = await r.json(), id = c.drawId || '';
+      if (id !== last) {
+        const first = last === undefined;
+        last = id;
+        if (id) reveal(c, !first); else { show('質問コーナー'); $('by').textContent = ''; }
+      }
+    }
+  } catch {}
+  setTimeout(poll, 1500);
+}
+addEventListener('resize', () => show($('text').textContent));
+document.fonts.ready.then(() => { show('質問コーナー'); poll(); });
+</script></body></html>
