@@ -4,13 +4,11 @@
 <style>
 body{margin:0;min-height:100vh;background:#000;color:#f6e3ae;font-family:"Shippori Mincho","Yu Mincho",serif;display:grid;place-content:center}
 #stage{position:relative;width:min(100vw,100vh * 16 / 9);aspect-ratio:1672/941;background:url(bg.jpg) center/100% 100%}
-#card{position:absolute;left:36.4%;top:22%;width:27.2%;height:63%;display:flex;align-items:center;justify-content:center}
+#card{position:absolute;left:36.4%;top:21.4%;width:27.2%;height:61.3%;display:flex;align-items:center;justify-content:center}
 #text{writing-mode:vertical-rl;text-orientation:upright;max-height:100%;line-height:1.5;font-weight:800;overflow-wrap:anywhere;background:linear-gradient(100deg,#c8962f,#fbe7a8 45%,#d6a640 70%,#f7dc8e);-webkit-background-clip:text;background-clip:text;color:transparent}
-#by{position:absolute;left:3%;bottom:18%;width:28%;font-size:clamp(14px,1.8vw,30px)}
 </style></head><body>
 <div id="stage">
 <div id="card"><div id="text"></div></div>
-<div id="by"></div>
 </div>
 <script>
 const $ = i => document.getElementById(i);
@@ -25,8 +23,7 @@ function show(s) {
 }
 function reveal(c, animate) {
   const id = last;
-  const done = () => { show(c.topic); $('by').textContent = c.name || ''; };
-  $('by').textContent = '';
+  const done = () => { show(c.topic); };
   if (!animate || !c.others.length) return done();
   let k = 0;
   (function spin() {
@@ -42,7 +39,7 @@ async function poll() {
       if (id !== last) {
         const first = last === undefined;
         last = id;
-        if (id) reveal(c, !first); else { show('質問コーナー'); $('by').textContent = ''; }
+        if (id) reveal(c, !first); else { show('質問コーナー'); }
       }
     }
   } catch {}
