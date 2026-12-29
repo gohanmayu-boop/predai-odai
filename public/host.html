@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>お題くじ 抽選画面</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@800&display=swap">
+<style>
+body{margin:0;min-height:100vh;background:#000;color:#f6e3ae;font-family:"Shippori Mincho","Yu Mincho",serif;display:grid;place-content:center}
+#stage{position:relative;width:min(100vw,100vh * 16 / 9);aspect-ratio:1672/941;background:url(bg.jpg) center/100% 100%}
+#card{position:absolute;left:36.4%;top:22%;width:27.2%;height:63%;display:flex;align-items:center;justify-content:center}
+#text{writing-mode:vertical-rl;max-height:100%;line-height:1.5;font-weight:800;overflow-wrap:anywhere;background:linear-gradient(100deg,#c8962f,#fbe7a8 45%,#d6a640 70%,#f7dc8e);-webkit-background-clip:text;background-clip:text;color:transparent}
+#by{position:absolute;left:3%;bottom:18%;width:28%;font-size:clamp(14px,1.8vw,30px)}
+#bar{position:absolute;left:2%;bottom:3%;display:flex;gap:10px;align-items:center;font-size:14px}
+button{font:inherit;border:1px solid #d6a640;border-radius:999px;background:#000;color:#f6e3ae;padding:6px 18px;cursor:pointer}button:disabled{opacity:.4}
+#draw{font-size:18px}
+#err{position:absolute;left:2%;bottom:11%;margin:0;background:#000;color:#ff9c8a}
+details{position:fixed;right:8px;top:8px;background:#000d;border:1px solid #765;border-radius:8px;padding:6px 10px;font:14px sans-serif;max-width:min(560px,90vw);max-height:90vh;overflow:auto}
+#list div{display:flex;gap:8px;align-items:center;border-bottom:1px solid #443;padding:6px 0}#list span{flex:1}
+</style></head><body>
+<div id="stage">
+<div id="card"><div id="text"></div></div>
+<div id="by"></div>
+<p id="err" role="alert"></p>
+<div id="bar"><button id="draw">お題を引く</button><span id="count">キー未入力</span></div>
+</div>
+<details><summary>運営</summary>
+<p>ホストキー <input id="key" type="password"></p>
+<div id="list"></div></details>
+<script>
+const $ = i => document.getElementById(i);
+let key = '', busy = false;
+function show(s) {
+  const t = $('text'), c = $('card'); t.textContent = s;
+  let size = $('stage').clientWidth * .052;
+  t.style.fontSize = size + 'px';
+  while (size > 12 && (t.offsetWidth > c.clientWidth || t.scrollHeight > c.clientHeight + 1 || t.scrollWidth > c.clientWidth)) {
+    size *= .94; t.style.fontSize = size + 'px';
+  }
+}
+async function call(action, ok, data) {
+  try {
+    const r = await fetch('/api/' + action, {
+      method: data ? 'POST' : 'GET', headers: { 'x-host-key': key },
+      body: data ? JSON.stringify(data) : undefined
+    });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j.error);
+    $('err').textContent = ''; ok(j);
+  } catch (e) {
+    $('err').textContent = e.message || '通信に失敗しました';
+    busy = false; $('draw').disabled = false;
+  }
+}
+function render(rows) {
+  $('count').textContent = '残り ' + rows.filter(r => r.status === 'OK').length + ' 件';
+  $('list').replaceChildren(...rows.slice().reverse().map(r => {
+    const d = document.createElement('div'), s = document.createElement('span');
+    s.textContent = '［' + r.status + '］' + r.topic + (r.name ? '（' + r.name + '）' : '');
+    d.append(s);
+    ['OK', '非表示'].forEach(st => {
+      const b = document.createElement('button'); b.textContent = st;
+      b.onclick = () => call('status', refresh, { id: r.id, status: st }); d.append(b);
+    });
+    return d;
+  }));
+}
+const refresh = () => { if (key && !busy) call('list', render); };
+$('key').onchange = () => { key = $('key').value; refresh(); };
+$('draw').onclick = () => {
+  if (!key) { $('err').textContent = '右上の「運営」を開いて、ホストキーを入れてください'; return; }
+  busy = true; $('draw').disabled = true; $('by').textContent = '';
+  call('draw', res => {
+    const r = res.pick && { ...res.pick, others: res.others };
+    const done = () => { busy = false; $('draw').disabled = false; refresh(); };
+    if (!r) { show('お題がありません'); done(); return; }
+    let k = 0;
+    (function spin() {
+      if (k < 18) { show(r.others[k % r.others.length]); setTimeout(spin, 50 + k++ * 8); }
+      else { show(r.topic); $('by').textContent = r.name ? r.name + ' さんから' : ''; done(); }
+    })();
+  }, {});
+};
+document.fonts.ready.then(() => show('何が出るかな'));
+addEventListener('resize', () => show($('text').textContent));
+setInterval(refresh, 5000);
+</script></body></html>

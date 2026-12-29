@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>お題を投稿｜プレダイ忘年会</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@600;800&display=swap">
+<style>
+body{margin:0;min-height:100vh;padding:16px 14px 32px;box-sizing:border-box;background:#000 url(post-bg.jpg) center top/cover;color:#f6e3ae;font-family:"Shippori Mincho","Yu Mincho",serif}
+main{max-width:460px;margin:0 auto}
+header img{display:block;width:100%;mix-blend-mode:screen}
+.frame{margin-top:18px;padding:5px;border:2px solid #d6a640;background:#000d}
+.inner{border:1px solid #d6a640;padding:20px 16px}
+h1{margin:0 0 18px;font-size:22px;text-align:center;color:#fbe7a8}
+label{display:block;font-size:15px}
+textarea,input{display:block;width:100%;box-sizing:border-box;font:16px sans-serif;margin:6px 0 18px;padding:12px;background:#111;color:#fff;border:1px solid #9a7a32;border-radius:4px}
+textarea:focus,input:focus,button:focus-visible{outline:2px solid #fbe7a8}
+button{width:100%;font:800 20px "Shippori Mincho","Yu Mincho",serif;padding:14px;border:0;border-radius:4px;color:#201600;background:linear-gradient(100deg,#c8962f,#fbe7a8 45%,#d6a640 70%,#f7dc8e);cursor:pointer}
+button:disabled{opacity:.5}
+#msg{min-height:1.5em;margin:12px 0 0;text-align:center}
+</style></head><body><main>
+<header><img src="title.jpg" alt="プレダイ忘年会"></header>
+<div class="frame"><div class="inner">
+<h1>聞いてみたい話題を投稿</h1>
+<label>話題（60文字まで）<textarea id="topic" rows="3" maxlength="60"></textarea></label>
+<label>ニックネーム（空欄なら匿名）<input id="name" maxlength="20"></label>
+<button id="send">投稿する</button>
+<p id="msg" role="status"></p>
+</div></div>
+</main>
+<script>
+const $ = i => document.getElementById(i);
+$('send').onclick = () => {
+  if (!$('topic').value.trim()) { $('msg').textContent = '話題を入力してください'; return; }
+  $('send').disabled = true; $('msg').textContent = '送信中…';
+  fetch('/api/post', { method: 'POST', body: JSON.stringify({ topic: $('topic').value, name: $('name').value }) })
+    .then(async r => {
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || '送れませんでした');
+      $('topic').value = ''; $('msg').textContent = '投稿しました！何件でも送れます';
+    })
+    .catch(e => { $('msg').textContent = e.message + '（もう一度押してください）'; })
+    .finally(() => { $('send').disabled = false; });
+};
+</script></body></html>
